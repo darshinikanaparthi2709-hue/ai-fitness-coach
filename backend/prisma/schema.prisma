@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  fullName      String   @map("full_name")
+  age           Int?
+  heightCm      Decimal? @map("height_cm") @db.Decimal(5, 2)
+  weightKg      Decimal? @map("weight_kg") @db.Decimal(5, 2)
+  activityLevel String   @default("MODERATE") @map("activity_level")
+  fitnessLevel  String   @default("INTERMEDIATE") @map("fitness_level")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workouts      Workout[]
+  sessions      WorkoutSession[]
+  goals         FitnessGoal[]
+  progress      Progress[]
+  recommendations Recommendation[]
+  @@map("users")
+}
+model Exercise {
+  id           String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String  @unique
+  muscleGroup  String  @map("muscle_group")
+  equipment    String  @default("Bodyweight")
+  difficulty   String  @default("INTERMEDIATE")
+  metValue     Decimal @default(5.0) @map("met_value") @db.Decimal(4, 1)
+  instructions String
+  @@map("exercises")
+}
+model Workout {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  title      String
+  goalType   String   @default("Strength") @map("goal_type")
+  exercises  Json     @default("[]")
+  estMinutes Int      @default(45) @map("est_minutes")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessions   WorkoutSession[]
+  @@map("workouts")
+}
+model WorkoutSession {
+  id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  workoutId       String?  @map("workout_id") @db.Uuid
+  exerciseName    String   @map("exercise_name")
+  sets            Int
+  reps            Int
+  weightKg        Decimal  @default(0) @map("weight_kg") @db.Decimal(6, 2)
+  durationMinutes Int      @default(20) @map("duration_minutes")
+  caloriesBurned  Int      @default(0) @map("calories_burned")
+  muscleGroup     String   @default("Full Body") @map("muscle_group")
+  performedAt     DateTime @default(now()) @map("performed_at") @db.Timestamptz(6)
+  notes           String?
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout         Workout? @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+  @@index([userId, performedAt])
+  @@map("workout_sessions")
+}
+model FitnessGoal {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  title        String
+  targetValue  Decimal   @map("target_value") @db.Decimal(8, 2)
+  currentValue Decimal   @default(0) @map("current_value") @db.Decimal(8, 2)
+  unit         String
+  targetDate   DateTime? @map("target_date") @db.Timestamptz(6)
+  status       String    @default("ACTIVE")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("fitness_goals")
+}
+model Progress {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  weightKg   Decimal? @map("weight_kg") @db.Decimal(5, 2)
+  bodyFatPct Decimal? @map("body_fat_pct") @db.Decimal(4, 1)
+  restingHr  Int?     @map("resting_hr")
+  recordedAt DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("progress")
+}
+model Recommendation {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  category   String
+  title      String
+  rationale  String
+  planSteps  Json     @default("[]") @map("plan_steps")
+  engineUsed String   @default("engine:fitness-coach-v1") @map("engine_used")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("recommendations")
+}
